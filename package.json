@@ -1,10 +1,13 @@
 {
   "private": true,
-  "name": "premier-projet-Node",
+  "name": "framework-nodejs",
   "version": "0.1.0",
-  "main": "dist/index.js",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "tsx watch apps/api/src/test.kernel.ts",
+    "dev": "npm run dev -w @koma/api",
     "build": "rolldown -c",
     "typecheck": "tsc --noEmit"
   },

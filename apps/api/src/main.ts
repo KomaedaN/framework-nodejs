@@ -1,6 +1,5 @@
-import { Kernel } from "../../../packages/framework/src/kernel";
+import { Kernel } from "@koma/framework";
 
-process.loadEnvFile();
 const app = new Kernel({
   server: {
     port: Number(process.env["PORT"]),
