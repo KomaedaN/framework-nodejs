@@ -7,6 +7,6 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
-    "@koma/framework": "*"
+    "@koma/framework": "^0.1.0"
   }
 }

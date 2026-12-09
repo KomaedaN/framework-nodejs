@@ -1,11 +1,8 @@
 import { Kernel } from "@koma/framework";
+import { config } from "./config";
 
-const app = new Kernel({
-  server: {
-    port: Number(process.env["PORT"]),
-    hostname: process.env["HOST"] ?? "0.0.0.0",
-  },
-});
+const app = new Kernel(config);
+
 try {
   await app.listen();
 } catch (error) {

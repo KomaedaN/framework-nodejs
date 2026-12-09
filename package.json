@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "npm run dev -w @koma/api",
     "build": "rolldown -c",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest"
   },
   "author": "Koma",
   "license": "MIT",
@@ -17,8 +19,10 @@
   "type": "module",
   "devDependencies": {
     "@types/node": "^26.6.3",
+    "@vitest/coverage-v8": "^4.1.12",
     "rolldown": "^1.2.11",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
   }
 }
