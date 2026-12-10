@@ -11,6 +11,7 @@ export interface Context {
   params: Record<string, string>;
   query: URLSearchParams;
   body: unknown;
+  version: string;
   user?: User;
 }
 

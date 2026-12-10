@@ -23,3 +23,14 @@ export class HttpError extends Error {
     this.details = details;
   }
 }
+
+export function normalizeError(error: unknown) {
+  if (error instanceof HttpError) {
+    return error;
+  }
+  let message = "Erreur interne";
+  if (process.env["NODE_ENV"] !== "production" && error instanceof Error) {
+    message = error.message;
+  }
+  return new HttpError(500, "INTERNAL_ERROR", message);
+}
