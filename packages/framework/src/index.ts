@@ -5,3 +5,6 @@ export type { ErrorBody } from "./errors";
 export type { Context, Handler, Middleware, Next, User } from "./types";
 export { Route } from "./router";
 export { url } from "./url";
+export { registerSerializer } from "./response";
+export type { Serializer } from "./response";
+export { bodyParser, cors, securityHeaders } from "./middlewares";

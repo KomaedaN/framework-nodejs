@@ -1,7 +1,10 @@
-import { Kernel } from "@koma/framework";
+import { Kernel, bodyParser, cors, securityHeaders } from "@koma/framework";
 import { config } from "./config";
 
 const app = new Kernel(config);
+app.use(securityHeaders(config));
+app.use(cors(config));
+app.use(bodyParser(config));
 
 try {
   await app.listen();
