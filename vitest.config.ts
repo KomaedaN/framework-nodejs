@@ -8,6 +8,10 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/framework/src/**/*.ts"],
+      exclude: [
+        "packages/framework/src/index.ts",
+        "packages/framework/src/types.ts",
+      ],
       reporter: ["text", "html"],
       thresholds: {
         100: true,

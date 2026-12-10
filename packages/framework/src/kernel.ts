@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import type { Server, ServerResponse, IncomingMessage } from "node:http";
 import type { Config } from "./config";
+import { validateConfig } from "./config";
 
 export class Kernel {
   #config: Config;
@@ -19,7 +20,7 @@ export class Kernel {
     if (this.#server !== undefined) {
       throw new Error(`Kernel déjà démarré`);
     }
-    this.validateConfig();
+    validateConfig(this.#config);
     const { port, hostname } = this.#config.server;
     const server = createServer((request, response) => {
       this.handle(request, response);
@@ -61,25 +62,5 @@ export class Kernel {
         resolve();
       });
     });
-  }
-
-  private validateConfig() {
-    if (
-      !Number.isInteger(this.#config.server.port) ||
-      this.#config.server.port < 0 ||
-      this.#config.server.port > 65535
-    ) {
-      throw new Error(
-        `Config invalide : server.port doit être un entier entre 0 et 65535, Port actuel :${this.#config.server.port}`,
-      );
-    }
-    if (
-      typeof this.#config.server.hostname !== "string" ||
-      this.#config.server.hostname.trim() === ""
-    ) {
-      throw new Error(
-        `Config invalide : server.hostname doit être une chaine de caractere valide, Hostname actuel : ${JSON.stringify(this.#config.server.hostname)}`,
-      );
-    }
   }
 }
