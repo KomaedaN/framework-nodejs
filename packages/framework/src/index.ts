@@ -25,3 +25,5 @@ export {
   validate,
 } from "./validation";
 export type { Validator } from "./validation";
+export { auth, checkPassword, createToken, hashPassword, role } from "./auth";
+export { saveFile, sendFile } from "./files";
