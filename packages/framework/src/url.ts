@@ -5,12 +5,9 @@ export function url(name: string, params: Record<string, string> = {}) {
   if (route === undefined) {
     throw new Error(`Route inconnue : ${name}`);
   }
-  let result = route.prefix;
-  for (const key of Object.keys(params)) {
-    result = result.replace(
-      `{${key}}`,
-      encodeURIComponent(String(params[key])),
-    );
+  let result = route.path;
+  for (const [key, value] of Object.entries(params)) {
+    result = result.replace(`{${key}}`, encodeURIComponent(value));
   }
   if (result.includes("{")) {
     throw new Error(`Paramètre manquant pour la route ${name} : ${result}`);

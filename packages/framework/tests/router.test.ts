@@ -29,7 +29,7 @@ describe("Route", () => {
     );
     Route.delete("/users/me", handler);
     Route.load("v1");
-    expect(Route.find("DELETE", "/v1/users/me").route?.prefix).toBe(
+    expect(Route.find("DELETE", "/v1/users/me").route?.path).toBe(
       "/v1/users/me",
     );
     expect(Route.find("PATCH", "/v2/users/me").route?.name).toBe("users.me");

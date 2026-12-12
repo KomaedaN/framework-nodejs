@@ -1,16 +1,16 @@
 export function matchPattern(pattern: string, path: string) {
-  const patternParts = pattern.split("/");
-  const pathParts = path.split("/");
+  const parts = pattern.split("/");
+  const values = path.split("/");
   const params: Record<string, string> = {};
 
-  for (let index = 0; index < patternParts.length; index++) {
-    const part = patternParts[index];
-    const value = pathParts[index];
-    if (part === undefined || value === undefined) {
+  for (let i = 0; i < parts.length; i++) {
+    const part = String(parts[i]);
+    const value = values[i];
+    if (value === undefined) {
       return null;
     }
     if (part.endsWith("*}")) {
-      params[part.slice(1, -2)] = pathParts.slice(index).join("/");
+      params[part.slice(1, -2)] = values.slice(i).join("/");
       return params;
     }
     if (part.startsWith("{")) {
@@ -19,15 +19,14 @@ export function matchPattern(pattern: string, path: string) {
       if (value === suffix || !value.endsWith(suffix)) {
         return null;
       }
-      params[part.slice(1, end)] = decodeURIComponent(
-        value.slice(0, value.length - suffix.length),
-      );
+      const raw = value.slice(0, value.length - suffix.length);
+      params[part.slice(1, end)] = decodeURIComponent(raw);
     } else if (part !== value) {
       return null;
     }
   }
 
-  if (pathParts.length !== patternParts.length) {
+  if (values.length !== parts.length) {
     return null;
   }
   return params;

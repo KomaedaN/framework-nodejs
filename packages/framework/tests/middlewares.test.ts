@@ -2,7 +2,6 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ErrorBody } from "../src/errors";
 import { Kernel } from "../src/kernel";
 import { bodyParser, cors, securityHeaders } from "../src/middlewares";
 import { Route } from "../src/router";
@@ -54,7 +53,7 @@ describe("middlewares", () => {
 
     const bad = await fetch(`${base}/echo`, { method: "POST", body: "{" });
     expect(bad.status).toBe(400);
-    const badData = (await bad.json()) as ErrorBody;
+    const badData = await bad.json();
     expect(badData.error.code).toBe("INVALID_JSON");
 
     const big = await fetch(`${base}/echo`, {
@@ -62,7 +61,7 @@ describe("middlewares", () => {
       body: '{"a":"aaaaaaaaaaaaaaaaaaaaaaaaa"}',
     });
     expect(big.status).toBe(413);
-    const bigData = (await big.json()) as ErrorBody;
+    const bigData = await big.json();
     expect(bigData.error.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
@@ -80,7 +79,7 @@ describe("middlewares", () => {
       headers: { Origin: "http://autre.com" },
     });
     expect(other.status).toBe(403);
-    const otherData = (await other.json()) as ErrorBody;
+    const otherData = await other.json();
     expect(otherData.error.code).toBe("CORS_FORBIDDEN");
   });
 
