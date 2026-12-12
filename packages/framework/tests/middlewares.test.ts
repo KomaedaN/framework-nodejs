@@ -44,20 +44,29 @@ describe("middlewares", () => {
   it("bodyParser lit le JSON et refuse un corps invalide ou trop gros", async () => {
     const good = await fetch(`${base}/echo`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: '{"a":1}',
     });
     expect(await good.json()).toEqual({ a: 1 });
 
-    const empty = await fetch(`${base}/echo`, { method: "POST" });
+    const empty = await fetch(`${base}/echo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
     expect(empty.status).toBe(200);
 
-    const bad = await fetch(`${base}/echo`, { method: "POST", body: "{" });
+    const bad = await fetch(`${base}/echo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{",
+    });
     expect(bad.status).toBe(400);
     const badData = await bad.json();
     expect(badData.error.code).toBe("INVALID_JSON");
 
     const big = await fetch(`${base}/echo`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: '{"a":"aaaaaaaaaaaaaaaaaaaaaaaaa"}',
     });
     expect(big.status).toBe(413);

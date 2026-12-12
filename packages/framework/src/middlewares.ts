@@ -24,7 +24,7 @@ function readBody(request: IncomingMessage, limit: number) {
 
 export function bodyParser(config: Config): Middleware {
   return async (ctx, next) => {
-    if (["POST", "PUT", "PATCH"].includes(String(ctx.req.method))) {
+    if (String(ctx.req.headers["content-type"]).includes("application/json")) {
       const text = await readBody(ctx.req, config.upload.maxSize);
       if (text !== "") {
         try {
