@@ -1,5 +1,6 @@
 import {
   Kernel,
+  Route,
   bodyParser,
   compression,
   cors,
@@ -16,5 +17,7 @@ app.use(cors(config));
 app.use(rateLimit(config));
 app.use(compression());
 app.use(bodyParser(config));
+
+Route.get("/status", async () => ({ status: "ok" }));
 
 await app.listen();
