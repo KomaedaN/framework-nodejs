@@ -8,105 +8,98 @@ interface Group {
   middlewares: Middleware[];
 }
 
-interface RouteEntry extends Group {
+interface RouteEntry {
   method: string;
+  path: string;
+  name: string;
+  version: string;
+  middlewares: Middleware[];
   handler: Handler;
 }
 
 export class Route {
-  public static routes: RouteEntry[] = [];
-  static #group: Group = { prefix: "", name: "", version: "", middlewares: [] };
+  static routes: RouteEntry[] = [];
+  static current: Group = {
+    prefix: "",
+    name: "",
+    version: "",
+    middlewares: [],
+  };
 
-  public static get(
-    path: string,
-    handler: Handler,
-    ...middlewares: Middleware[]
-  ) {
+  static get(path: string, handler: Handler, ...middlewares: Middleware[]) {
     return Route.add("GET", path, handler, middlewares);
   }
 
-  public static post(
-    path: string,
-    handler: Handler,
-    ...middlewares: Middleware[]
-  ) {
+  static post(path: string, handler: Handler, ...middlewares: Middleware[]) {
     return Route.add("POST", path, handler, middlewares);
   }
 
-  public static patch(
-    path: string,
-    handler: Handler,
-    ...middlewares: Middleware[]
-  ) {
+  static patch(path: string, handler: Handler, ...middlewares: Middleware[]) {
     return Route.add("PATCH", path, handler, middlewares);
   }
 
-  public static delete(
-    path: string,
-    handler: Handler,
-    ...middlewares: Middleware[]
-  ) {
+  static delete(path: string, handler: Handler, ...middlewares: Middleware[]) {
     return Route.add("DELETE", path, handler, middlewares);
   }
 
-  public static add(
+  static add(
     method: string,
     path: string,
     handler: Handler,
     middlewares: Middleware[],
   ) {
-    const group = Route.#group;
     const route: RouteEntry = {
       method,
-      prefix: group.prefix + path,
+      path: Route.current.prefix + path,
       name: "",
-      version: group.version,
-      middlewares: [...group.middlewares, ...middlewares],
+      version: Route.current.version,
+      middlewares: [...Route.current.middlewares, ...middlewares],
       handler,
     };
     Route.routes.push(route);
+    const prefix = Route.current.name;
     return {
       name: (name: string) => {
-        route.name = group.name + name;
+        route.name = prefix + name;
       },
     };
   }
 
-  public static group(options: Partial<Group>, callback: () => void) {
-    const parent = Route.#group;
-    Route.#group = {
+  static group(options: Partial<Group>, callback: () => void) {
+    const parent = Route.current;
+    Route.current = {
       prefix: parent.prefix + (options.prefix ?? ""),
       name: parent.name + (options.name ?? ""),
       version: options.version ?? parent.version,
       middlewares: [...parent.middlewares, ...(options.middlewares ?? [])],
     };
     callback();
-    Route.#group = parent;
+    Route.current = parent;
   }
 
-  public static reset() {
+  static reset() {
     Route.routes = [];
   }
 
-  public static load(defaultVersion: string) {
+  static load(defaultVersion: string) {
     const names: string[] = [];
     for (const route of Route.routes) {
       route.version = route.version || defaultVersion;
-      route.prefix = `/${route.version}${route.prefix}`;
+      route.path = `/${route.version}${route.path}`;
       if (route.name !== "" && names.includes(route.name)) {
         throw new Error(`Nom de route en double : ${route.name}`);
       }
       names.push(route.name);
     }
     Route.routes.sort(
-      (a, b) => Number(a.prefix.includes("{")) - Number(b.prefix.includes("{")),
+      (a, b) => Number(a.path.includes("{")) - Number(b.path.includes("{")),
     );
   }
 
-  public static find(method: string, path: string) {
+  static find(method: string, path: string) {
     const allowed: string[] = [];
     for (const route of Route.routes) {
-      const params = matchPattern(route.prefix, path);
+      const params = matchPattern(route.path, path);
       if (params === null) {
         continue;
       }

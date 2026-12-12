@@ -1,17 +1,9 @@
-export interface ErrorBody {
-  error: {
-    code: string;
-    message: string;
-    details: unknown;
-  };
-}
-
 export class HttpError extends Error {
-  public status: number;
-  public code: string;
-  public details: unknown;
+  status: number;
+  code: string;
+  details: unknown;
 
-  public constructor(
+  constructor(
     status: number,
     code: string,
     message: string,
@@ -28,9 +20,8 @@ export function normalizeError(error: unknown) {
   if (error instanceof HttpError) {
     return error;
   }
-  let message = "Erreur interne";
   if (process.env["NODE_ENV"] !== "production" && error instanceof Error) {
-    message = error.message;
+    return new HttpError(500, "INTERNAL_ERROR", error.message);
   }
-  return new HttpError(500, "INTERNAL_ERROR", message);
+  return new HttpError(500, "INTERNAL_ERROR", "Erreur interne");
 }

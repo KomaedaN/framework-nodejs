@@ -10,25 +10,18 @@ export interface Config {
   defaultVersion: string;
 }
 
-function checkText(name: string, value: string) {
-  if (value.trim() === "") {
-    throw new Error(`Config invalide : ${name} doit être une chaîne non vide`);
-  }
-}
-
-function checkInteger(name: string, value: number, min: number, max: number) {
-  if (!Number.isInteger(value) || value < min || value > max) {
-    throw new Error(
-      `Config invalide : ${name} doit être un entier entre ${min} et ${max}`,
-    );
+function check(ok: boolean, name: string) {
+  if (!ok) {
+    throw new Error(`Config invalide : ${name}`);
   }
 }
 
 export function validateConfig(config: Config) {
-  checkText("server.hostname", config.server.hostname);
-  checkInteger("server.port", config.server.port, 0, 65535);
-  checkText("database.url", config.database.url);
-  checkText("jwt.secret", config.jwt.secret);
-  checkInteger("jwt.expiresIn", config.jwt.expiresIn, 1, 86400);
-  checkInteger("bcrypt.cost", config.bcrypt.cost, 4, 31);
+  const port = config.server.port;
+  check(config.server.hostname !== "", "server.hostname");
+  check(Number.isInteger(port) && port >= 0 && port <= 65535, "server.port");
+  check(config.database.url !== "", "database.url");
+  check(config.jwt.secret !== "", "jwt.secret");
+  check(config.jwt.expiresIn > 0, "jwt.expiresIn");
+  check(config.bcrypt.cost >= 4 && config.bcrypt.cost <= 31, "bcrypt.cost");
 }

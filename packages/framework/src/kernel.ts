@@ -13,15 +13,15 @@ export class Kernel {
   #middlewares: Middleware[] = [];
   #shutdown = () => this.close();
 
-  public constructor(config: Config) {
+  constructor(config: Config) {
     this.#config = config;
   }
 
-  public use(middleware: Middleware) {
+  use(middleware: Middleware) {
     this.#middlewares.push(middleware);
   }
 
-  public async listen() {
+  async listen() {
     validateConfig(this.#config);
     Route.load(this.#config.defaultVersion);
     const { hostname, port } = this.#config.server;
@@ -36,10 +36,7 @@ export class Kernel {
     console.log(`Http server listening on http://${hostname}:${port}`);
   }
 
-  public handle = async (
-    request: IncomingMessage,
-    response: ServerResponse,
-  ) => {
+  handle = async (request: IncomingMessage, response: ServerResponse) => {
     try {
       const address = new URL(String(request.url), "http://localhost");
       const found = Route.find(String(request.method), address.pathname);
@@ -86,7 +83,7 @@ export class Kernel {
     }
   };
 
-  public async close() {
+  async close() {
     process.off("SIGINT", this.#shutdown);
     process.off("SIGTERM", this.#shutdown);
     const server = this.#server;
