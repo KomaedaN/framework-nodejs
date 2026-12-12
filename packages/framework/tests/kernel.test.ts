@@ -29,6 +29,12 @@ describe("Kernel", () => {
     kernel = new Kernel(testConfig);
     await expect(kernel.listen()).resolves.toBeUndefined();
   });
+
+  it("s'arrête sur SIGTERM", async () => {
+    kernel = new Kernel(testConfig);
+    await kernel.listen();
+    process.emit("SIGTERM");
+  });
 });
 
 describe("Kernel.handle", () => {

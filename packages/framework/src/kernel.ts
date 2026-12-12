@@ -3,7 +3,6 @@ import type { Server, ServerResponse, IncomingMessage } from "node:http";
 import type { Config } from "./config";
 import { validateConfig } from "./config";
 import { HttpError, normalizeError } from "./errors";
-import type { ErrorBody } from "./errors";
 import { send } from "./response";
 import { Route } from "./router";
 import type { Context, Middleware } from "./types";
@@ -12,11 +11,7 @@ export class Kernel {
   #config: Config;
   #server: Server | undefined;
   #middlewares: Middleware[] = [];
-  #shutdown = () => {
-    this.close().catch((error) => {
-      console.error(error);
-    });
-  };
+  #shutdown = () => this.close();
 
   public constructor(config: Config) {
     this.#config = config;
@@ -27,42 +22,30 @@ export class Kernel {
   }
 
   public async listen() {
-    if (this.#server !== undefined) {
-      throw new Error(`Kernel déjà démarré`);
-    }
     validateConfig(this.#config);
     Route.load(this.#config.defaultVersion);
-    const port = this.#config.server.port;
-    const hostname = this.#config.server.hostname;
-    const server = createServer((request, response) => {
-      this.handle(request, response);
-    });
-
-    return new Promise<void>((resolve, reject) => {
+    const { hostname, port } = this.#config.server;
+    const server = createServer(this.handle);
+    await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, hostname, () => {
-        console.log(`Http server listening on http://${hostname}:${port}`);
-        server.off("error", reject);
-        this.#server = server;
-        process.once("SIGINT", this.#shutdown);
-        process.once("SIGTERM", this.#shutdown);
-        resolve();
-      });
+      server.listen(port, hostname, resolve);
     });
+    this.#server = server;
+    process.once("SIGINT", this.#shutdown);
+    process.once("SIGTERM", this.#shutdown);
+    console.log(`Http server listening on http://${hostname}:${port}`);
   }
 
-  public async handle(request: IncomingMessage, response: ServerResponse) {
+  public handle = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+  ) => {
     try {
       const address = new URL(String(request.url), "http://localhost");
       const found = Route.find(String(request.method), address.pathname);
       const route = found.route;
 
-      let version = this.#config.defaultVersion;
-      let middlewares = this.#middlewares;
-      if (route !== undefined) {
-        version = route.version;
-        middlewares = middlewares.concat(route.middlewares);
-      }
+      const middlewares = [...this.#middlewares, ...(route?.middlewares ?? [])];
 
       const ctx: Context = {
         req: request,
@@ -70,7 +53,8 @@ export class Kernel {
         params: found.params,
         query: address.searchParams,
         body: undefined,
-        version: version,
+        version: route?.version ?? this.#config.defaultVersion,
+        name: route?.name ?? "",
       };
       let result: unknown;
 
@@ -95,40 +79,21 @@ export class Kernel {
       };
 
       await run(0);
-      if (!response.writableEnded) {
-        send(request, response, 200, result);
-      }
+      send(response, 200, result);
     } catch (error) {
-      const httpError = normalizeError(error);
-      const body: ErrorBody = {
-        error: {
-          code: httpError.code,
-          message: httpError.message,
-          details: httpError.details,
-        },
-      };
-      send(request, response, httpError.status, body);
+      const { status, code, message, details } = normalizeError(error);
+      send(response, status, { error: { code, message, details } });
     }
-  }
+  };
 
-  public close() {
-    return new Promise<void>((resolve, reject) => {
-      process.off("SIGINT", this.#shutdown);
-      process.off("SIGTERM", this.#shutdown);
-      const server = this.#server;
-      if (!server) {
-        resolve();
-        return;
-      }
-      server.close((error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        console.log("Server close");
-        this.#server = undefined;
-        resolve();
-      });
-    });
+  public async close() {
+    process.off("SIGINT", this.#shutdown);
+    process.off("SIGTERM", this.#shutdown);
+    const server = this.#server;
+    this.#server = undefined;
+    if (server !== undefined) {
+      await new Promise((resolve) => server.close(resolve));
+      console.log("Server close");
+    }
   }
 }

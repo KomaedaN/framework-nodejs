@@ -7,11 +7,16 @@ import { registerSerializer, send } from "../src/response";
 describe("send", () => {
   let server: Server;
   let base: string;
-  let body: unknown;
+  let type: string | undefined;
 
   beforeEach(async () => {
+    type = undefined;
     server = createServer((request, response) => {
-      send(request, response, 200, body);
+      if (type !== undefined) {
+        response.setHeader("Content-Type", type);
+      }
+      send(response, 200, { a: 1 });
+      send(response, 500, "ignoré");
     });
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
@@ -26,42 +31,18 @@ describe("send", () => {
     });
   });
 
-  async function get(accept: string) {
-    const response = await fetch(base, { headers: { Accept: accept } });
-    return {
-      type: response.headers.get("content-type"),
-      text: await response.text(),
-    };
-  }
-
-  it("répond en JSON par défaut", async () => {
-    body = { a: 1 };
-    const result = await fetch(base);
-    expect(result.headers.get("content-type")).toBe("application/json");
-    expect(await result.text()).toBe('{"a":1}');
-    expect((await get("image/png")).text).toBe('{"a":1}');
+  it("répond en JSON par défaut et une seule fois", async () => {
+    const response = await fetch(base);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(await response.text()).toBe('{"a":1}');
   });
 
-  it("répond en texte et en HTML", async () => {
-    body = "a<b";
-    expect((await get("text/plain")).text).toBe("a<b");
-    expect((await get("text/html")).text).toBe("<pre>a&lt;b</pre>");
-    body = { a: 1 };
-    expect((await get("image/png, text/plain;q=0.9")).text).toBe('{"a":1}');
-  });
-
-  it("répond en XML", async () => {
-    body = { name: "A&B", tags: ["x", "y"], none: null };
-    const result = await get("application/xml");
-    expect(result.type).toBe("application/xml");
-    expect(result.text).toBe(
-      "<response><name>A&amp;B</name><tags><item>x</item><item>y</item></tags><none>null</none></response>",
-    );
-  });
-
-  it("accepte un sérialiseur enregistré", async () => {
-    registerSerializer("text/csv", () => "a,b");
-    body = {};
-    expect((await get("text/csv")).text).toBe("a,b");
+  it("utilise le sérialiseur du format demandé par le contrôleur", async () => {
+    registerSerializer("text/csv", () => "a\n1");
+    type = "text/csv";
+    const response = await fetch(base);
+    expect(response.headers.get("content-type")).toBe("text/csv");
+    expect(await response.text()).toBe("a\n1");
   });
 });

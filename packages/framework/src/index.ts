@@ -7,4 +7,11 @@ export { Route } from "./router";
 export { url } from "./url";
 export { registerSerializer } from "./response";
 export type { Serializer } from "./response";
-export { bodyParser, cors, securityHeaders } from "./middlewares";
+export {
+  bodyParser,
+  compression,
+  cors,
+  logger,
+  rateLimit,
+  securityHeaders,
+} from "./middlewares";

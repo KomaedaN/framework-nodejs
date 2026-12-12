@@ -12,6 +12,7 @@ export interface Context {
   query: URLSearchParams;
   body: unknown;
   version: string;
+  name: string;
   user?: User;
 }
 
