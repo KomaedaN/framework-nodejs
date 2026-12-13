@@ -58,6 +58,13 @@ describe("Query : lecture", () => {
     expect(text).toContain('MAX("journeys"."id") AS "d"');
   });
 
+  it("cherche dans plusieurs colonnes", () => {
+    expect(from(journeys).search(["title", "visibility"], "japon").toSQL()).toEqual({
+      text: 'SELECT "journeys".* FROM "journeys" WHERE ("journeys"."title" ILIKE $1 OR "journeys"."visibility" ILIKE $1)',
+      values: ["%japon%"],
+    });
+  });
+
   it("traduit null en IS NULL et IS NOT NULL", () => {
     const { text, values } = from(journeys)
       .where("cover", "=", null)
