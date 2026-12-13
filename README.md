@@ -186,6 +186,20 @@ curl https://VOTRE-DOMAINE/v1/status
 docker compose -f compose.production.yml --env-file .env.production logs -f node
 ```
 
+Si un autre serveur web (Caddy, Nginx) occupe déjà les ports 80 et 443, on ne lance pas Traefik : le fichier `compose.caddy.yml` ouvre l'API sur `127.0.0.1:8000` seulement, et le serveur web existant fait le HTTPS. C'est le cas de notre déploiement sur `https://nodejs.roarr.fr`, servi par Caddy :
+
+```bash
+docker compose -f compose.production.yml -f compose.caddy.yml --env-file .env.production up -d node postgres
+```
+
+```
+nodejs.roarr.fr {
+	reverse_proxy 127.0.0.1:8000
+}
+```
+
+Les images téléversées sont gardées dans le volume nommé `uploads`, et la base dans `pgdata`.
+
 Pour mettre à jour :
 
 ```bash
