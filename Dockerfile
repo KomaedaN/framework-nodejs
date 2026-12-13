@@ -17,5 +17,6 @@ FROM node:26.7.0-alpine3.24 AS production
 ENV NODE_ENV=production
 USER node
 WORKDIR /home/node
+RUN mkdir uploads
 COPY --from=build --chown=node:node /home/node/dist ./dist
 CMD ["node", "dist/index.js"]
