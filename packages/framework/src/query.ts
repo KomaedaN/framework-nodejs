@@ -60,6 +60,7 @@ export class Query {
   #aggregates: { fn: Aggregate; column: string; alias: string }[] = [];
   #joins: Join[] = [];
   #conditions: Condition[] = [];
+  #searches: { columns: string[]; value: string }[] = [];
   #groups: string[] = [];
   #orders: { column: string; direction: string }[] = [];
   #limit: number | undefined;
@@ -92,6 +93,11 @@ export class Query {
 
   where(column: string, operator: Operator, value: unknown) {
     this.#conditions.push({ column, operator, value });
+    return this;
+  }
+
+  search(columns: string[], value: string) {
+    this.#searches.push({ columns, value });
     return this;
   }
 
@@ -189,7 +195,13 @@ export class Query {
       }
       return `${sql} ${operator.toUpperCase()} ${bind(values, value)}`;
     });
-    return conditions.length > 0 ? ` WHERE ${conditions.join(" AND ")}` : "";
+    const searches = this.#searches.map(({ columns, value }) => {
+      const param = bind(values, `%${value}%`);
+      const parts = columns.map((column) => `${this.#column(column)} ILIKE ${param}`);
+      return `(${parts.join(" OR ")})`;
+    });
+    const all = [...conditions, ...searches];
+    return all.length > 0 ? ` WHERE ${all.join(" AND ")}` : "";
   }
 
   #order({ column, direction }: { column: string; direction: string }) {
