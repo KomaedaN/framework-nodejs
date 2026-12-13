@@ -22,7 +22,7 @@ CREATE TABLE journeys (
 
 CREATE TABLE steps (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  journey_id UUID NOT NULL REFERENCES journeys (id),
+  journey_id UUID NOT NULL REFERENCES journeys (id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   photo TEXT,
@@ -32,7 +32,7 @@ CREATE TABLE steps (
 
 CREATE TABLE comments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  journey_id UUID NOT NULL REFERENCES journeys (id),
+  journey_id UUID NOT NULL REFERENCES journeys (id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES users (id),
   content TEXT NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
@@ -45,7 +45,14 @@ CREATE TABLE tags (
 );
 
 CREATE TABLE journey_tags (
-  journey_id UUID NOT NULL REFERENCES journeys (id),
+  journey_id UUID NOT NULL REFERENCES journeys (id) ON DELETE CASCADE,
   tag_id UUID NOT NULL REFERENCES tags (id),
   PRIMARY KEY (journey_id, tag_id)
 );
+
+CREATE VIEW journey_stats AS
+SELECT
+  journeys.id AS journey_id,
+  (SELECT COUNT(*)::int FROM steps WHERE steps.journey_id = journeys.id) AS step_count,
+  (SELECT COUNT(*)::int FROM comments WHERE comments.journey_id = journeys.id AND comments.deleted_at IS NULL) AS comment_count
+FROM journeys;
