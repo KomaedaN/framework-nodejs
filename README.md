@@ -25,7 +25,7 @@ L'API répond sur `http://localhost:8000` :
 curl http://localhost:8000/v1/status
 ```
 
-Le schéma SQL est chargé au premier démarrage de la base uniquement. Pour repartir d'une base vide (**toutes les données sont perdues**) :
+Le schéma SQL est chargé au premier démarrage de la base uniquement. Après une modification de `schema.sql`, il faut donc repartir d'une base vide. Pour repartir d'une base vide (**toutes les données sont perdues**) :
 
 ```bash
 docker compose down -v
@@ -81,10 +81,52 @@ Les autres réglages (CORS, taille des uploads, rate limit, coût bcrypt) sont d
 
 ## Routes
 
+Toutes les routes sont préfixées par la version (`/v1` par défaut). Sauf indication, elles exigent l'en-tête `Authorization: Bearer <jeton>`.
+
 | Méthode | Route | Réponse |
 |---|---|---|
-| GET | `/v1/status` | `{"status":"ok"}`, ou 503 si la base est injoignable |
-| GET | `/v1/metrics` | Requêtes, refus du rate limit, octets économisés par la compression |
+| GET | `/v1/status` | `{"status":"ok"}`, ou 503 si la base est injoignable (public) |
+| GET | `/v1/metrics` | Requêtes, refus du rate limit, octets économisés par la compression (public) |
+| GET | `/v1/files/{name}` | Fichier téléversé (public) |
+| POST | `/v1/auth/register` | Inscription `{ email, password, name }` (public) |
+| POST | `/v1/auth/login` | Jeton `{ token }` (public) |
+| GET, PATCH | `/v1/me` | Profil courant, changement du nom |
+| POST | `/v1/me/avatar` | Avatar (corps : l'image, `Content-Type: image/png` ou `image/jpeg`) |
+| GET | `/v1/users` | Liste des comptes, rôle `admin` uniquement |
+| GET | `/v1/journeys` | Liste réduite. Filtres `author`, `visibility`, `q`, tri `sort=date|steps|comments`, `limit` (50 max), `offset` |
+| GET | `/v2/journeys` | Liste détaillée (auteur, couverture, tags, dates) |
+| POST | `/v1/journeys` | Création `{ title, summary, visibility }` |
+| GET | `/v1/journeys/{id}` | Carnet, auteur, étapes triées, nombre de commentaires |
+| GET | `/v2/journeys/{id}` | Idem, plus la première page des commentaires |
+| PATCH, DELETE | `/v1/journeys/{id}` | Modification, suppression (propriétaire seulement) |
+| POST | `/v1/journeys/{id}/cover` | Image de couverture |
+| POST | `/v1/journeys/{id}/steps` | Ajout d'une étape `{ title, description, position, step_date }` |
+| PATCH | `/v1/journeys/{id}/steps/{stepId}` | Déplacement `{ position }` |
+| POST | `/v1/journeys/{id}/steps/{stepId}/photo` | Photo de l'étape |
+| GET, POST | `/v1/journeys/{id}/comments` | Commentaires paginés du plus ancien au plus récent, ajout `{ content }` |
+| DELETE | `/v1/journeys/{id}/comments/{commentId}` | Suppression logique par son auteur |
+
+## Architecture
+
+Le cycle d'une requête :
+
+```
+requête HTTP
+  -> Kernel.handle : Route.find (version, motif, paramètres) puis création du contexte
+  -> middlewares globaux (logger, metrics, en-têtes, CORS, rate limit, compression, body)
+  -> middlewares des groupes, du plus externe au plus interne (auth, role)
+  -> middlewares de la route
+  -> contrôleur : validation, Query Builder, Database
+  -> send : sérialisation, compression, une seule réponse
+  (toute erreur remonte au Kernel et part au format { error: { code, message, details } })
+```
+
+Choix :
+
+- **Workspaces npm** : `apps/api` importe `@koma/framework` comme un paquet, mais c'est un lien vers `packages/framework`. Une modification du framework est visible tout de suite, sans publication.
+- **`moduleResolution: "bundler"`** : les imports s'écrivent sans extension, comme le permettent tsx en développement et rolldown pour le build. `tsc` ne fait que vérifier les types (`--noEmit`).
+- **Vue SQL `journey_stats`** : elle calcule le nombre d'étapes et de commentaires visibles par carnet. La liste peut ainsi trier sur ces nombres avec une simple jointure.
+- **Pas de directive de suppression d'erreur TypeScript** dans le projet.
 
 ## Utiliser le framework
 
