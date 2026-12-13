@@ -11,6 +11,7 @@ export class Kernel {
   #config: Config;
   #server: Server | undefined;
   #middlewares: Middleware[] = [];
+  #closers: (() => Promise<void>)[] = [];
   #shutdown = () => this.close();
 
   constructor(config: Config) {
@@ -19,6 +20,11 @@ export class Kernel {
 
   use(middleware: Middleware) {
     this.#middlewares.push(middleware);
+  }
+
+  // Ressources à fermer après le serveur, par exemple le pool SQL
+  onClose(closer: () => Promise<void>) {
+    this.#closers.push(closer);
   }
 
   async listen() {
@@ -91,6 +97,9 @@ export class Kernel {
     if (server !== undefined) {
       await new Promise((resolve) => server.close(resolve));
       console.log("Server close");
+    }
+    for (const closer of this.#closers.splice(0)) {
+      await closer();
     }
   }
 }

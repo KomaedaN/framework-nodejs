@@ -51,6 +51,24 @@ export function boolean(): Validator<boolean> {
   };
 }
 
+export function date(): Validator<Date> {
+  return (value, path, errors) => {
+    if (!(value instanceof Date)) {
+      errors[path] = "date attendue";
+    }
+    return value as Date;
+  };
+}
+
+export function nullable<T>(validator: Validator<T>): Validator<T | null> {
+  return (value, path, errors) => {
+    if (value === null) {
+      return null;
+    }
+    return validator(value, path, errors);
+  };
+}
+
 export function oneOf<T extends string>(values: T[]): Validator<T> {
   return (value, path, errors) => {
     if (!values.includes(value as T)) {
