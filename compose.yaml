@@ -1,7 +1,9 @@
 services:
   node:
     container_name: NodeJs-TP
-    build: .
+    build:
+      context: .
+      target: development
     user: node
     working_dir: /home/node
     command: sh -c "npm install && npm run dev"

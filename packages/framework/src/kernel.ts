@@ -1,85 +1,96 @@
 import { createServer } from "node:http";
 import type { Server, ServerResponse, IncomingMessage } from "node:http";
 import type { Config } from "./config";
+import { validateConfig } from "./config";
+import { HttpError, normalizeError } from "./errors";
+import { send } from "./response";
+import { Route } from "./router";
+import type { Context, Middleware } from "./types";
 
 export class Kernel {
   #config: Config;
   #server: Server | undefined;
-  #shutdown = () => {
-    this.close().catch((error) => {
-      console.error(error);
-    });
-  };
+  #middlewares: Middleware[] = [];
+  #shutdown = () => this.close();
 
-  public constructor(config: Config) {
+  constructor(config: Config) {
     this.#config = config;
   }
 
-  public async listen() {
-    if (this.#server !== undefined) {
-      throw new Error(`Kernel déjà démarré`);
-    }
-    this.validateConfig();
-    const { port, hostname } = this.#config.server;
-    const server = createServer((request, response) => {
-      this.handle(request, response);
-    });
+  use(middleware: Middleware) {
+    this.#middlewares.push(middleware);
+  }
 
-    return new Promise<void>((resolve, reject) => {
+  async listen() {
+    validateConfig(this.#config);
+    Route.load(this.#config.defaultVersion);
+    const { hostname, port } = this.#config.server;
+    const server = createServer(this.handle);
+    await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, hostname, () => {
-        console.log(`Http server listening on http://${hostname}:${port}`);
-        server.off("error", reject);
-        this.#server = server;
-        process.once("SIGINT", this.#shutdown);
-        process.once("SIGTERM", this.#shutdown);
-        resolve();
-      });
+      server.listen(port, hostname, resolve);
     });
+    this.#server = server;
+    process.once("SIGINT", this.#shutdown);
+    process.once("SIGTERM", this.#shutdown);
+    console.log(`Http server listening on http://${hostname}:${port}`);
   }
 
-  public handle(request: IncomingMessage, response: ServerResponse) {
-    response.end("Hello from kernel test");
-  }
+  handle = async (request: IncomingMessage, response: ServerResponse) => {
+    try {
+      const address = new URL(String(request.url), "http://localhost");
+      const found = Route.find(String(request.method), address.pathname);
+      const route = found.route;
 
-  public close() {
-    return new Promise<void>((resolve, reject) => {
-      process.off("SIGINT", this.#shutdown);
-      process.off("SIGTERM", this.#shutdown);
-      const server = this.#server;
-      if (!server) {
-        resolve();
-        return;
-      }
-      server.close((error) => {
-        if (error) {
-          reject(error);
+      const middlewares = [...this.#middlewares, ...(route?.middlewares ?? [])];
+
+      const ctx: Context = {
+        req: request,
+        res: response,
+        params: found.params,
+        query: address.searchParams,
+        body: undefined,
+        version: route?.version ?? this.#config.defaultVersion,
+        name: route?.name ?? "",
+      };
+      let result: unknown;
+
+      const run = async (index: number): Promise<void> => {
+        const middleware = middlewares[index];
+        if (middleware !== undefined) {
+          await middleware(ctx, () => run(index + 1));
           return;
         }
-        console.log("Server close");
-        this.#server = undefined;
-        resolve();
-      });
-    });
-  }
+        if (route === undefined) {
+          if (found.allowed.length === 0) {
+            throw new HttpError(404, "NOT_FOUND", "Route introuvable");
+          }
+          response.setHeader("Allow", found.allowed.join(", "));
+          throw new HttpError(
+            405,
+            "METHOD_NOT_ALLOWED",
+            "Méthode non autorisée",
+          );
+        }
+        result = await route.handler(ctx);
+      };
 
-  private validateConfig() {
-    if (
-      !Number.isInteger(this.#config.server.port) ||
-      this.#config.server.port < 0 ||
-      this.#config.server.port > 65535
-    ) {
-      throw new Error(
-        `Config invalide : server.port doit être un entier entre 0 et 65535, Port actuel :${this.#config.server.port}`,
-      );
+      await run(0);
+      send(response, 200, result);
+    } catch (error) {
+      const { status, code, message, details } = normalizeError(error);
+      send(response, status, { error: { code, message, details } });
     }
-    if (
-      typeof this.#config.server.hostname !== "string" ||
-      this.#config.server.hostname.trim() === ""
-    ) {
-      throw new Error(
-        `Config invalide : server.hostname doit être une chaine de caractere valide, Hostname actuel : ${JSON.stringify(this.#config.server.hostname)}`,
-      );
+  };
+
+  async close() {
+    process.off("SIGINT", this.#shutdown);
+    process.off("SIGTERM", this.#shutdown);
+    const server = this.#server;
+    this.#server = undefined;
+    if (server !== undefined) {
+      await new Promise((resolve) => server.close(resolve));
+      console.log("Server close");
     }
   }
 }
